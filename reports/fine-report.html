@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Fine Report - Library</title>
+  <link rel="stylesheet" href="../style.css"/>
+</head>
+<body>
+<nav class="navbar">
+  <h1 id="navbar-title">Library Management System</h1>
+  <div class="nav-right"><span class="user-badge" id="nav-user"></span><a href="#" onclick="logout()">Logout</a></div>
+</nav>
+<div class="page-layout">
+  <div class="sidebar" id="sidebar"></div>
+  <div class="main-content">
+    <div class="page-header"><h2>Fine Report</h2><p>Admin view of fines collected and pending.</p></div>
+
+    <div class="card">
+      <h3>Fine Records</h3>
+      <div id="fine-report-alert" class="alert error"></div>
+      <table>
+        <thead>
+          <tr><th>Book</th><th>Member</th><th>Due Date</th><th>Actual Return</th><th>Fine Amount</th><th>Paid</th></tr>
+        </thead>
+        <tbody id="fine-report-table"><tr><td colspan="6" style="text-align:center;color:#888">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+<script src="../nav.js"></script>
+<script>
+  guardPage('admin');
+  renderNav('fine-report', 'Fine Report');
+
+  async function loadFineReport() {
+    hideAlert('fine-report-alert');
+    const records = await apiFetch('/issued/fine/report');
+    if (!Array.isArray(records)) {
+      showAlert('fine-report-alert', records.message || 'Unable to load fine report.');
+      return;
+    }
+
+    const tbody = document.getElementById('fine-report-table');
+    if (!records.length) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#888">No fine records found.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = records.map(record => `
+      <tr>
+        <td>${record.book?.title || '-'}</td>
+        <td>${record.student?.name || '-'}</td>
+        <td>${record.dueDate ? record.dueDate.split('T')[0] : '-'}</td>
+        <td>${record.actualReturnDate ? record.actualReturnDate.split('T')[0] : '-'}</td>
+        <td>${Number(record.fineAmount || 0).toFixed(2)}</td>
+        <td>${record.finePaid ? 'Yes' : 'No'}</td>
+      </tr>`).join('');
+  }
+
+  loadFineReport();
+</script>
+</body>
+</html>

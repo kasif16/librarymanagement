@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Add Book – Library</title>
+  <link rel="stylesheet" href="../style.css"/>
+</head>
+<body>
+<nav class="navbar">
+  <h1 id="navbar-title">Library Management System</h1>
+  <div class="nav-right"><span class="user-badge" id="nav-user"></span><a href="#" onclick="logout()">Logout</a></div>
+</nav>
+<div class="page-layout">
+  <div class="sidebar" id="sidebar"></div>
+  <div class="main-content">
+    <div class="page-header"><h2>➕ Add Book / Movie</h2><p>Add a new item to the library catalog.</p></div>
+
+    <div class="card" style="max-width:600px">
+      <h3>Add New Item</h3>
+      <div id="add-alert"   class="alert error"></div>
+      <div id="add-success" class="alert success"></div>
+
+      <div class="form-group">
+        <label>Type <span style="color:red">*</span></label>
+        <div class="radio-group">
+          <label><input type="radio" name="item-type" value="book" checked/> Book</label>
+          <label><input type="radio" name="item-type" value="movie"/> Movie</label>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Item ID <span style="color:red">*</span></label>
+        <input type="text" id="book-id" placeholder="e.g. B006 or M001"/>
+      </div>
+      <div class="form-group">
+        <label>Title <span style="color:red">*</span></label>
+        <input type="text" id="title" placeholder="Enter title"/>
+      </div>
+      <div class="form-group">
+        <label>Author / Director <span style="color:red">*</span></label>
+        <input type="text" id="author" placeholder="Enter author or director name"/>
+      </div>
+      <div class="form-group">
+        <label>Category <span style="color:red">*</span></label>
+        <select id="category">
+          <option value="">-- Select Category --</option>
+          <option>Fiction</option><option>Science</option><option>Tech</option>
+          <option>History</option><option>Biography</option><option>Drama</option>
+          <option>Action</option><option>Documentary</option><option>Other</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Publisher / Studio <span style="color:red">*</span></label>
+        <input type="text" id="publisher" placeholder="Publisher or production studio"/>
+      </div>
+      <div class="form-group">
+        <label>Year <span style="color:red">*</span></label>
+        <input type="number" id="year" placeholder="e.g. 2023" min="1900" max="2099"/>
+      </div>
+      <div class="form-group">
+        <label>Total Copies <span style="color:red">*</span></label>
+        <input type="number" id="copies" placeholder="Number of copies" min="1"/>
+      </div>
+      <div class="form-actions">
+        <button class="btn-primary" onclick="addBook()">Add Item</button>
+        <button class="btn-secondary" onclick="resetForm()">Reset</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="../nav.js"></script>
+<script>
+  guardPage('admin');
+  renderNav('add-book', 'Add Book');
+
+  async function addBook() {
+    hideAlert('add-alert');
+    const type      = document.querySelector('input[name="item-type"]:checked').value;
+    const bookId    = document.getElementById('book-id').value.trim();
+    const title     = document.getElementById('title').value.trim();
+    const author    = document.getElementById('author').value.trim();
+    const category  = document.getElementById('category').value;
+    const publisher = document.getElementById('publisher').value.trim();
+    const year      = document.getElementById('year').value.trim();
+    const copies    = document.getElementById('copies').value.trim();
+
+    if (!bookId || !title || !author || !category || !publisher || !year || !copies) {
+      showAlert('add-alert', 'All fields are mandatory. Please fill in every field before submitting.');
+      return;
+    }
+    if (isNaN(year) || year < 1900 || year > 2099) {
+      showAlert('add-alert', 'Please enter a valid year between 1900 and 2099.');
+      return;
+    }
+    if (isNaN(copies) || copies < 1) {
+      showAlert('add-alert', 'Total copies must be at least 1.');
+      return;
+    }
+
+    const res = await apiFetch('/books', {
+      method: 'POST',
+      body: { bookId, title, author, category, type, publisher, year: parseInt(year), copies: parseInt(copies) }
+    });
+
+    if (res._id) {
+      showAlert('add-success', `✅ "${title}" has been added to the library catalog successfully!`, 'success');
+      resetForm();
+    } else {
+      showAlert('add-alert', res.message || 'Failed to add item. Please try again.');
+    }
+  }
+
+  function resetForm() {
+    ['book-id','title','author','publisher','year','copies'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('category').value = '';
+    document.querySelector('input[name="item-type"][value="book"]').checked = true;
+    hideAlert('add-alert');
+  }
+</script>
+</body>
+</html>

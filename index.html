@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Library Management System – Login</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="login-wrapper">
+    <div class="login-box">
+      <div class="logo">
+        <span>📚</span>
+        <h2>Library Management System</h2>
+      </div>
+
+      <div class="tab-group">
+        <button class="active" onclick="switchTab('admin', this)">Admin Login</button>
+        <button onclick="switchTab('student', this)">Student Login</button>
+      </div>
+
+      <!-- Admin Form -->
+      <form id="admin-form" onsubmit="handleLogin(event, 'admin')">
+        <div class="form-group">
+          <label>Username</label>
+          <input type="text" id="admin-user" placeholder="Enter admin username" />
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="admin-pass" placeholder="Enter password" />
+        </div>
+        <p class="alert error" id="admin-error" style="display:none"></p>
+        <button type="submit" class="btn-primary">Login as Admin</button>
+      </form>
+
+      <!-- Student Form -->
+      <form id="student-form" style="display:none" onsubmit="handleLogin(event, 'student')">
+        <div class="form-group">
+          <label>Student ID</label>
+          <input type="text" id="student-user" placeholder="Enter student ID" />
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="student-pass" placeholder="Enter password" />
+        </div>
+        <p class="alert error" id="student-error" style="display:none"></p>
+        <button type="submit" class="btn-primary">Login as Student</button>
+      </form>
+
+      <p style="text-align:center;font-size:0.78rem;color:#aaa;margin-top:18px;">
+       Admin: <b>admin / admin123</b> &nbsp;|&nbsp; Student: <b>S001 / student123</b>
+      </p>
+    </div>
+  </div>
+
+  <script src="auth.js"></script>
+</body>
+</html>

@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Update Membership – Library</title>
+  <link rel="stylesheet" href="../style.css"/>
+</head>
+<body>
+<nav class="navbar">
+  <h1 id="navbar-title">Library Management System</h1>
+  <div class="nav-right"><span class="user-badge" id="nav-user"></span><a href="#" onclick="logout()">Logout</a></div>
+</nav>
+<div class="page-layout">
+  <div class="sidebar" id="sidebar"></div>
+  <div class="main-content">
+    <div class="page-header"><h2>🔄 Update Membership</h2><p>Extend or cancel an existing membership.</p></div>
+
+    <div class="card" style="max-width:600px">
+      <h3>Lookup Member</h3>
+      <div id="lookup-alert" class="alert error"></div>
+      <div class="search-bar">
+        <input type="text" id="lookup-id" placeholder="Enter Membership / Member ID..."/>
+        <button class="btn-primary" onclick="lookupMember()">Find</button>
+      </div>
+    </div>
+
+    <div class="card" id="update-card" style="max-width:600px;display:none">
+      <h3>Membership Details</h3>
+      <div id="update-alert"   class="alert error"></div>
+      <div id="update-success" class="alert success"></div>
+
+      <input type="hidden" id="member-mongo-id"/>
+      <div class="form-group">
+        <label>Member ID</label>
+        <input type="text" id="mem-id" readonly/>
+      </div>
+      <div class="form-group">
+        <label>Name</label>
+        <input type="text" id="mem-name" readonly/>
+      </div>
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="mem-email" readonly/>
+      </div>
+      <div class="form-group">
+        <label>Current Status</label>
+        <input type="text" id="mem-status" readonly/>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Membership Start</label>
+          <input type="date" id="mem-start" readonly/>
+        </div>
+        <div class="form-group">
+          <label>Membership End</label>
+          <input type="date" id="mem-end" readonly/>
+        </div>
+      </div>
+
+      <hr style="margin:18px 0;border:none;border-top:1px solid #eee"/>
+
+      <div class="form-group">
+        <label>Action <span style="color:red">*</span></label>
+        <div class="radio-group">
+          <label><input type="radio" name="mem-action" value="extend" checked onchange="toggleAction()"/> Extend Membership</label>
+          <label><input type="radio" name="mem-action" value="cancel" onchange="toggleAction()"/> Cancel Membership</label>
+        </div>
+      </div>
+
+      <div id="extend-section">
+        <div class="form-group">
+          <label>Extension Duration</label>
+          <div class="radio-group">
+            <label><input type="radio" name="ext-duration" value="6"  checked onchange="calcNewEnd()"/> 6 Months</label>
+            <label><input type="radio" name="ext-duration" value="12" onchange="calcNewEnd()"/> 1 Year</label>
+            <label><input type="radio" name="ext-duration" value="24" onchange="calcNewEnd()"/> 2 Years</label>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>New End Date</label>
+          <input type="date" id="new-end-date" readonly/>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button class="btn-primary" onclick="updateMembership()">Confirm</button>
+        <button class="btn-secondary" onclick="cancelEdit()">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="../nav.js"></script>
+<script>
+  guardPage('admin');
+  renderNav('update-membership', 'Update Membership');
+
+  let currentEndDate = null;
+
+  async function lookupMember() {
+    hideAlert('lookup-alert');
+    const id = document.getElementById('lookup-id').value.trim();
+    if (!id) { showAlert('lookup-alert', 'Membership Number is mandatory. Please enter a valid member ID.'); return; }
+
+    const students = await apiFetch(`/students?search=${encodeURIComponent(id)}`);
+    const match = students.find(s => s.userId === id);
+    if (!match) { showAlert('lookup-alert', 'No member found with that ID.'); return; }
+
+    document.getElementById('member-mongo-id').value = match._id;
+    document.getElementById('mem-id').value     = match.userId;
+    document.getElementById('mem-name').value   = match.name;
+    document.getElementById('mem-email').value  = match.email;
+    document.getElementById('mem-status').value = match.membershipStatus || 'Active';
+
+    const start = match.membershipStart ? match.membershipStart.split('T')[0] : new Date().toISOString().split('T')[0];
+    const end   = match.membershipEnd   ? match.membershipEnd.split('T')[0]   : (() => {
+      const d = new Date(); d.setMonth(d.getMonth() + 6); return d.toISOString().split('T')[0];
+    })();
+    document.getElementById('mem-start').value = start;
+    document.getElementById('mem-end').value   = end;
+    currentEndDate = end;
+
+    document.querySelector('input[name="mem-action"][value="extend"]').checked = true;
+    document.querySelector('input[name="ext-duration"][value="6"]').checked    = true;
+    toggleAction();
+    calcNewEnd();
+    document.getElementById('update-card').style.display = 'block';
+    hideAlert('update-alert');
+  }
+
+  function toggleAction() {
+    const action = document.querySelector('input[name="mem-action"]:checked').value;
+    document.getElementById('extend-section').style.display = action === 'extend' ? 'block' : 'none';
+  }
+
+  function calcNewEnd() {
+    if (!currentEndDate) return;
+    const months  = parseInt(document.querySelector('input[name="ext-duration"]:checked').value);
+    const endDate = new Date(currentEndDate);
+    endDate.setMonth(endDate.getMonth() + months);
+    document.getElementById('new-end-date').value = endDate.toISOString().split('T')[0];
+  }
+
+  async function updateMembership() {
+    hideAlert('update-alert');
+    const id     = document.getElementById('member-mongo-id').value;
+    const action = document.querySelector('input[name="mem-action"]:checked').value;
+
+    if (action === 'cancel') {
+      if (!confirm('Are you sure you want to cancel this membership?')) return;
+      const res = await apiFetch(`/students/${id}`, {
+        method: 'PUT',
+        body: { membershipStatus: 'Cancelled' }
+      });
+      if (res._id || res.userId) {
+        showAlert('update-success', '✅ Membership cancelled successfully.', 'success');
+        document.getElementById('mem-status').value = 'Cancelled';
+      } else { showAlert('update-alert', res.message || 'Failed to cancel.'); }
+    } else {
+      const newEnd = document.getElementById('new-end-date').value;
+      const res = await apiFetch(`/students/${id}`, {
+        method: 'PUT',
+        body: { membershipEnd: newEnd, membershipStatus: 'Active' }
+      });
+      if (res._id || res.userId) {
+        showAlert('update-success', `✅ Membership extended to ${newEnd}.`, 'success');
+        document.getElementById('mem-end').value = newEnd;
+        currentEndDate = newEnd;
+      } else { showAlert('update-alert', res.message || 'Failed to extend.'); }
+    }
+  }
+
+  function cancelEdit() {
+    document.getElementById('update-card').style.display = 'none';
+    document.getElementById('lookup-id').value = '';
+    hideAlert('lookup-alert');
+  }
+</script>
+</body>
+</html>

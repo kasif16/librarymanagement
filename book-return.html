@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Return Book – Library</title>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+<nav class="navbar">
+  <h1 id="navbar-title">Library Management System</h1>
+  <div class="nav-right"><span class="user-badge" id="nav-user"></span><a href="#" onclick="logout()">Logout</a></div>
+</nav>
+<div class="page-layout">
+  <div class="sidebar" id="sidebar"></div>
+  <div class="main-content">
+    <div class="page-header"><h2>📥 Return Book</h2><p>Process a book return.</p></div>
+
+    <div class="card" style="max-width:600px">
+      <h3>Return Form</h3>
+      <div id="return-alert"   class="alert error"></div>
+      <div id="return-success" class="alert success"></div>
+
+      <div class="form-group">
+        <label>Member ID <span style="color:red">*</span></label>
+        <input type="text" id="member-id" placeholder="Enter member ID to load their issued books" oninput="loadIssuedBooks()"/>
+      </div>
+
+
+      <div class="form-group">
+        <label>Select Issued Book <span style="color:red">*</span></label>
+        <select id="issued-select" onchange="populateBookDetails()">
+          <option value="">-- Enter Member ID first --</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>Book Name</label>
+        <input type="text" id="book-name" readonly placeholder="Auto-populated"/>
+      </div>
+      <div class="form-group">
+        <label>Author Name</label>
+        <input type="text" id="author-name" readonly placeholder="Auto-populated"/>
+      </div>
+      <div class="form-group">
+        <label>Serial No. / Book ID <span style="color:red">*</span></label>
+        <input type="text" id="serial-no" placeholder="Enter serial/book ID to confirm"/>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Issue Date</label>
+          <input type="date" id="issue-date" readonly/>
+        </div>
+        <div class="form-group">
+          <label>Return Date <span style="color:red">*</span></label>
+          <input type="date" id="return-date" onchange="validateReturn()"/>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn-primary" onclick="confirmReturn()">Confirm Return</button>
+        <button class="btn-secondary" onclick="resetForm()">Reset</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="nav.js"></script>
+<script>
+  guardPage();
+  renderNav('book-return', 'Return Book');
+
+  let issuedRecords = [];
+  let lookupTimer   = null;
+
+  window.addEventListener('load', () => {
+    if (getRole() === 'student') {
+      const memberInput = document.getElementById('member-id');
+      memberInput.value    = sessionStorage.getItem('user') || '';
+      memberInput.readOnly = true;
+      memberInput.style.background = '#f0f0f0';
+      memberInput.style.cursor     = 'not-allowed';
+      memberInput.removeAttribute('oninput');
+      loadIssuedBooksForMember(memberInput.value);
+    }
+  });
+
+  function loadIssuedBooks() {
+    clearTimeout(lookupTimer);
+    const memberId = document.getElementById('member-id').value.trim();
+    resetBookFields();
+    if (!memberId) return;
+    lookupTimer = setTimeout(() => loadIssuedBooksForMember(memberId), 500);
+  }
+
+  async function loadIssuedBooksForMember(memberId) {
+      const students = await apiFetch(`/students?search=${encodeURIComponent(memberId)}`);
+      if (!Array.isArray(students)) { showAlert('return-alert', 'Could not fetch member details.'); return; }
+      const match = students.find(s => s.userId === memberId);
+      if (!match) { showAlert('return-alert', 'Member ID not found.'); return; }
+      hideAlert('return-alert');
+
+      const records = await apiFetch('/issued');
+      issuedRecords = records.filter(r => r.student?._id?.toString() === match._id?.toString() && r.status !== 'returned');
+
+      const sel = document.getElementById('issued-select');
+      if (!issuedRecords.length) {
+        sel.innerHTML = '<option value="">No active issued books for this member</option>';
+        return;
+      }
+      sel.innerHTML = '<option value="">-- Select a book --</option>' +
+        issuedRecords.map(r => `<option value="${r._id}">${r.book?.title} (Issued: ${r.issuedOn?.split('T')[0]})</option>`).join('');
+  }
+
+  function populateBookDetails() {
+    const id = document.getElementById('issued-select').value;
+    if (!id) { resetBookFields(); return; }
+    const rec = issuedRecords.find(r => r._id === id);
+    if (!rec) return;
+    document.getElementById('book-name').value   = rec.book?.title  || '';
+    document.getElementById('author-name').value = rec.book?.author || '';
+    document.getElementById('issue-date').value  = rec.issuedOn ? rec.issuedOn.split('T')[0] : '';
+    document.getElementById('return-date').value = rec.dueDate  ? rec.dueDate.split('T')[0]  : '';
+    document.getElementById('serial-no').value   = rec.book?.bookId || '';
+  }
+
+  function validateReturn() {
+    const issueVal  = document.getElementById('issue-date').value;
+    const returnVal = document.getElementById('return-date').value;
+    if (issueVal && returnVal && returnVal < issueVal) {
+      showAlert('return-alert', 'Return date cannot be earlier than the issue date.');
+      document.getElementById('return-date').value = issueVal;
+    } else { hideAlert('return-alert'); }
+  }
+
+  async function confirmReturn() {
+    hideAlert('return-alert');
+    const issuedId  = document.getElementById('issued-select').value;
+    const serialNo  = document.getElementById('serial-no').value.trim();
+    const returnDate= document.getElementById('return-date').value;
+    const bookName  = document.getElementById('book-name').value;
+
+    if (!issuedId)   { showAlert('return-alert', 'Please select an issued book from the dropdown.'); return; }
+    if (!serialNo)   { showAlert('return-alert', 'Serial No. / Book ID is mandatory. Please enter it to confirm the return.'); return; }
+    if (!returnDate) { showAlert('return-alert', 'Return Date is required.'); return; }
+
+    const rec = issuedRecords.find(r => r._id === issuedId);
+    if (rec && rec.book?.bookId && serialNo !== rec.book.bookId) {
+      showAlert('return-alert', `Serial No. does not match. Expected: ${rec.book.bookId}`);
+      return;
+    }
+
+    // Store data for fine-pay page
+    const dueDate    = rec?.dueDate ? rec.dueDate.split('T')[0] : returnDate;
+    const today      = new Date(returnDate);
+    const due        = new Date(dueDate);
+    const daysLate   = Math.max(0, Math.ceil((today - due) / (1000 * 60 * 60 * 24)));
+    const fineAmount = daysLate * 2; // ₹2 per day
+
+    sessionStorage.setItem('return-issued-id',  issuedId);
+    sessionStorage.setItem('return-book-name',  bookName);
+    sessionStorage.setItem('return-author',     document.getElementById('author-name').value);
+    sessionStorage.setItem('return-issue-date', document.getElementById('issue-date').value);
+    sessionStorage.setItem('return-due-date',   dueDate);
+    sessionStorage.setItem('return-date',       returnDate);
+    sessionStorage.setItem('return-days-late',  daysLate);
+    sessionStorage.setItem('return-fine',       fineAmount);
+
+    window.location.href = 'fine-pay.html';
+  }
+
+  function resetBookFields() {
+    ['book-name','author-name','issue-date','return-date','serial-no'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('issued-select').innerHTML = '<option value="">-- Enter Member ID first --</option>';
+    issuedRecords = [];
+  }
+
+  function resetForm() {
+    if (getRole() !== 'student') document.getElementById('member-id').value = '';
+    resetBookFields();
+    hideAlert('return-alert');
+    if (getRole() === 'student') loadIssuedBooksForMember(sessionStorage.getItem('user') || '');
+  }
+</script>
+</body>
+</html>

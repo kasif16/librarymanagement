@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Update Book – Library</title>
+  <link rel="stylesheet" href="../style.css"/>
+</head>
+<body>
+<nav class="navbar">
+  <h1 id="navbar-title">Library Management System</h1>
+  <div class="nav-right"><span class="user-badge" id="nav-user"></span><a href="#" onclick="logout()">Logout</a></div>
+</nav>
+<div class="page-layout">
+  <div class="sidebar" id="sidebar"></div>
+  <div class="main-content">
+    <div class="page-header"><h2>✏️ Update Book / Movie</h2><p>Search and update an existing catalog item.</p></div>
+
+    <div class="card" style="max-width:600px">
+      <h3>Search Item</h3>
+      <div id="search-alert" class="alert error"></div>
+      <div class="search-bar">
+        <input type="text" id="search-input" placeholder="Enter Book ID or Title to search..."/>
+        <button class="btn-primary" onclick="searchBook()">Search</button>
+      </div>
+    </div>
+
+    <div class="card" id="edit-card" style="max-width:600px;display:none">
+      <h3>Edit Item</h3>
+      <div id="update-alert"   class="alert error"></div>
+      <div id="update-success" class="alert success"></div>
+
+      <input type="hidden" id="book-mongo-id"/>
+      <div class="form-group">
+        <label>Type <span style="color:red">*</span></label>
+        <div class="radio-group">
+          <label><input type="radio" name="item-type" value="book" checked/> Book</label>
+          <label><input type="radio" name="item-type" value="movie"/> Movie</label>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Item ID</label>
+        <input type="text" id="book-id" readonly/>
+      </div>
+      <div class="form-group">
+        <label>Title <span style="color:red">*</span></label>
+        <input type="text" id="title" placeholder="Enter title"/>
+      </div>
+      <div class="form-group">
+        <label>Author / Director <span style="color:red">*</span></label>
+        <input type="text" id="author" placeholder="Author or director"/>
+      </div>
+      <div class="form-group">
+        <label>Category <span style="color:red">*</span></label>
+        <select id="category">
+          <option value="">-- Select Category --</option>
+          <option>Fiction</option><option>Science</option><option>Tech</option>
+          <option>History</option><option>Biography</option><option>Drama</option>
+          <option>Action</option><option>Documentary</option><option>Other</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Publisher / Studio <span style="color:red">*</span></label>
+        <input type="text" id="publisher" placeholder="Publisher or studio"/>
+      </div>
+      <div class="form-group">
+        <label>Year <span style="color:red">*</span></label>
+        <input type="number" id="year" min="1900" max="2099"/>
+      </div>
+      <div class="form-group">
+        <label>Total Copies <span style="color:red">*</span></label>
+        <input type="number" id="copies" min="1"/>
+      </div>
+      <div class="form-actions">
+        <button class="btn-primary"   onclick="updateBook()">Update Item</button>
+        <button class="btn-danger"    onclick="deleteBook()">Delete Item</button>
+        <button class="btn-secondary" onclick="cancelEdit()">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="../nav.js"></script>
+<script>
+  guardPage('admin');
+  renderNav('update-book', 'Update Book');
+
+  async function searchBook() {
+    hideAlert('search-alert');
+    const q = document.getElementById('search-input').value.trim();
+    if (!q) { showAlert('search-alert', 'Please enter a Book ID or Title to search.'); return; }
+
+    const books = await apiFetch(`/books?search=${encodeURIComponent(q)}`);
+    if (!books.length) { showAlert('search-alert', 'No book found with that ID or title.'); return; }
+
+    const b = books[0];
+    document.getElementById('book-mongo-id').value = b._id;
+    document.getElementById('book-id').value        = b.bookId;
+    document.getElementById('title').value          = b.title;
+    document.getElementById('author').value         = b.author;
+    document.getElementById('category').value       = b.category;
+    document.getElementById('publisher').value      = b.publisher || '';
+    document.getElementById('year').value           = b.year      || '';
+    document.getElementById('copies').value         = b.copies    || 1;
+    const typeVal = b.type || 'book';
+    document.querySelector(`input[name="item-type"][value="${typeVal}"]`).checked = true;
+    document.getElementById('edit-card').style.display = 'block';
+    hideAlert('update-alert');
+  }
+
+  async function updateBook() {
+    hideAlert('update-alert');
+    const id        = document.getElementById('book-mongo-id').value;
+    const type      = document.querySelector('input[name="item-type"]:checked').value;
+    const title     = document.getElementById('title').value.trim();
+    const author    = document.getElementById('author').value.trim();
+    const category  = document.getElementById('category').value;
+    const publisher = document.getElementById('publisher').value.trim();
+    const year      = document.getElementById('year').value.trim();
+    const copies    = document.getElementById('copies').value.trim();
+
+    if (!title || !author || !category || !publisher || !year || !copies) {
+      showAlert('update-alert', 'All fields are mandatory. Please fill in every field before submitting.');
+      return;
+    }
+    if (isNaN(year) || year < 1900 || year > 2099) {
+      showAlert('update-alert', 'Please enter a valid year between 1900 and 2099.');
+      return;
+    }
+    if (isNaN(copies) || copies < 1) {
+      showAlert('update-alert', 'Total copies must be at least 1.');
+      return;
+    }
+
+    const res = await apiFetch(`/books/${id}`, {
+      method: 'PUT',
+      body: { title, author, category, type, publisher, year: parseInt(year), copies: parseInt(copies) }
+    });
+
+    if (res._id) {
+      showAlert('update-success', `✅ "${title}" updated successfully!`, 'success');
+    } else {
+      showAlert('update-alert', res.message || 'Update failed.');
+    }
+  }
+
+  async function deleteBook() {
+    if (!confirm('Are you sure you want to delete this item? This cannot be undone.')) return;
+    const id = document.getElementById('book-mongo-id').value;
+    const res = await apiFetch(`/books/${id}`, { method: 'DELETE' });
+    if (res.message === 'Book deleted') {
+      showAlert('update-success', '✅ Item deleted successfully.', 'success');
+      cancelEdit();
+    } else {
+      showAlert('update-alert', res.message || 'Delete failed.');
+    }
+  }
+
+  function cancelEdit() {
+    document.getElementById('edit-card').style.display = 'none';
+    document.getElementById('search-input').value = '';
+    document.getElementById('book-mongo-id').value = '';
+    hideAlert('search-alert');
+  }
+</script>
+</body>
+</html>

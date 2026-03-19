@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Issue Report - Library</title>
+  <link rel="stylesheet" href="../style.css"/>
+</head>
+<body>
+<nav class="navbar">
+  <h1 id="navbar-title">Library Management System</h1>
+  <div class="nav-right"><span class="user-badge" id="nav-user"></span><a href="#" onclick="logout()">Logout</a></div>
+</nav>
+<div class="page-layout">
+  <div class="sidebar" id="sidebar"></div>
+  <div class="main-content">
+    <div class="page-header"><h2>Issue Report</h2><p>Track issued, overdue and returned items.</p></div>
+
+    <div class="card">
+      <h3>Issue Transactions</h3>
+      <div id="issue-report-alert" class="alert error"></div>
+      <div class="search-bar">
+        <input type="text" id="issue-search" placeholder="Search by book title, member name or member ID"/>
+        <select id="issue-status">
+          <option value="">All Status</option>
+          <option value="issued">Issued</option>
+          <option value="overdue">Overdue</option>
+          <option value="returned">Returned</option>
+        </select>
+        <button class="btn-primary" onclick="loadIssueReport()">Search</button>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Book</th><th>Member</th><th>Issue Date</th><th>Due Date</th><th>Return Date</th><th>Status</th><th>Fine</th></tr>
+        </thead>
+        <tbody id="issue-report-table"><tr><td colspan="7" style="text-align:center;color:#888">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+<script src="../nav.js"></script>
+<script>
+  guardPage();
+  renderNav('issue-report', 'Issue Report');
+
+  async function loadIssueReport() {
+    hideAlert('issue-report-alert');
+    const search = document.getElementById('issue-search').value.trim();
+    const status = document.getElementById('issue-status').value;
+    const query = new URLSearchParams();
+    if (search) query.set('search', search);
+    if (status) query.set('status', status);
+
+    const records = await apiFetch('/issued' + (query.toString() ? `?${query}` : ''));
+    if (!Array.isArray(records)) {
+      showAlert('issue-report-alert', records.message || 'Unable to load issue report.');
+      return;
+    }
+
+    const tbody = document.getElementById('issue-report-table');
+    if (!records.length) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#888">No issue records found.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = records.map(record => `
+      <tr>
+        <td>${record.book?.title || '-'}</td>
+        <td>${record.student?.name || '-'}</td>
+        <td>${record.issuedOn ? record.issuedOn.split('T')[0] : '-'}</td>
+        <td>${record.dueDate ? record.dueDate.split('T')[0] : '-'}</td>
+        <td>${record.actualReturnDate ? record.actualReturnDate.split('T')[0] : '-'}</td>
+        <td><span class="badge ${record.status}">${record.status}</span></td>
+        <td>${Number(record.fineAmount || 0).toFixed(2)}</td>
+      </tr>`).join('');
+  }
+
+  loadIssueReport();
+</script>
+</body>
+</html>

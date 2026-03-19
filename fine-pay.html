@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Fine Pay – Library</title>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+<nav class="navbar">
+  <h1 id="navbar-title">Library Management System</h1>
+  <div class="nav-right"><span class="user-badge" id="nav-user"></span><a href="#" onclick="logout()">Logout</a></div>
+</nav>
+<div class="page-layout">
+  <div class="sidebar" id="sidebar"></div>
+  <div class="main-content">
+    <div class="page-header"><h2>💰 Fine Pay</h2><p>Review and complete the book return with fine settlement.</p></div>
+
+    <div class="card" style="max-width:600px">
+      <h3>Return Summary</h3>
+      <div id="fine-alert"   class="alert error"></div>
+      <div id="fine-success" class="alert success"></div>
+
+      <div class="form-group">
+        <label>Book Name</label>
+        <input type="text" id="book-name" readonly/>
+      </div>
+      <div class="form-group">
+        <label>Author Name</label>
+        <input type="text" id="author-name" readonly/>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Issue Date</label>
+          <input type="date" id="issue-date" readonly/>
+        </div>
+        <div class="form-group">
+          <label>Due Date</label>
+          <input type="date" id="due-date" readonly/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Actual Return Date</label>
+        <input type="date" id="return-date" readonly/>
+      </div>
+      <div class="form-group">
+        <label>Days Late</label>
+        <input type="text" id="days-late" readonly/>
+      </div>
+
+      <!-- Fine Box -->
+      <div class="fine-box" id="fine-box">
+        <div class="fine-amount" id="fine-display">₹0.00</div>
+        <p id="fine-desc">Calculated fine (₹2 per day late)</p>
+      </div>
+
+      <div class="form-group" id="fine-paid-group" style="display:none">
+        <label>Fine Payment</label>
+        <div class="check-group">
+          <label>
+            <input type="checkbox" id="fine-paid" onchange="toggleFinePaid()"/>
+            Fine Paid (check to confirm payment received)
+          </label>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Remarks <small style="color:#888">(optional)</small></label>
+        <textarea id="remarks" placeholder="Any remarks about the return..."></textarea>
+      </div>
+
+      <div class="form-actions">
+        <button class="btn-primary" onclick="confirmFinePay()">Confirm &amp; Complete Return</button>
+        <button class="btn-secondary" onclick="window.location.href='book-return.html'">Back</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="nav.js"></script>
+<script>
+  guardPage();
+  renderNav('fine-pay', 'Fine Pay');
+
+  const issuedId   = sessionStorage.getItem('return-issued-id');
+  const fineAmount = parseFloat(sessionStorage.getItem('return-fine') || '0');
+  const daysLate   = parseInt(sessionStorage.getItem('return-days-late') || '0');
+
+  // Only redirect if no data AND not already on the page intentionally
+  if (!issuedId) {
+    showAlert('fine-alert', 'No return in progress. Please start from the Return Book page.');
+  }
+
+  window.addEventListener('load', () => {
+    if (!issuedId) {
+      document.querySelector('.card').innerHTML = `
+        <h3>Fine Pay</h3>
+        <div class="alert info show">
+          ℹ️ No return in progress. Please go to
+          <a href="book-return.html" style="color:#0c5460;font-weight:600">Return Book</a>
+          first, fill in the return details, and click <b>Confirm Return</b> to be redirected here automatically.
+        </div>`;
+      return;
+    }
+    document.getElementById('book-name').value   = sessionStorage.getItem('return-book-name')  || '';
+    document.getElementById('author-name').value = sessionStorage.getItem('return-author')      || '';
+    document.getElementById('issue-date').value  = sessionStorage.getItem('return-issue-date')  || '';
+    document.getElementById('due-date').value    = sessionStorage.getItem('return-due-date')    || '';
+    document.getElementById('return-date').value = sessionStorage.getItem('return-date')        || '';
+    document.getElementById('days-late').value   = daysLate > 0 ? `${daysLate} day(s)` : 'No delay';
+    document.getElementById('fine-display').textContent = `₹${fineAmount.toFixed(2)}`;
+
+    if (fineAmount > 0) {
+      document.getElementById('fine-box').style.borderColor = '#e74c3c';
+      document.getElementById('fine-display').style.color   = '#e74c3c';
+      document.getElementById('fine-desc').textContent = `Fine for ${daysLate} day(s) late @ ₹2/day. Must be paid before completing return.`;
+      document.getElementById('fine-paid-group').style.display = 'block';
+    } else {
+      document.getElementById('fine-box').style.borderColor = '#27ae60';
+      document.getElementById('fine-display').style.color   = '#27ae60';
+      document.getElementById('fine-desc').textContent = 'No fine — book returned on time!';
+    }
+  });
+
+  function toggleFinePaid() {
+    hideAlert('fine-alert');
+  }
+
+  async function confirmFinePay() {
+    hideAlert('fine-alert');
+
+    if (fineAmount > 0) {
+      const paid = document.getElementById('fine-paid').checked;
+      if (!paid) {
+        showAlert('fine-alert', 'A fine of ₹' + fineAmount.toFixed(2) + ' is pending. Please check the "Fine Paid" checkbox to confirm payment before completing the return.');
+        return;
+      }
+    }
+
+    const returnDate = sessionStorage.getItem('return-date') || new Date().toISOString().split('T')[0];
+    const res = await apiFetch(`/issued/${issuedId}/return`, {
+      method: 'PUT',
+      body: {
+        actualReturnDate: returnDate,
+        finePaid:         fineAmount > 0 ? true : false,
+        remarks:          document.getElementById('remarks').value.trim(),
+      },
+    });
+    if (res._id || res.status === 'returned') {
+      // Clear session data
+      ['return-issued-id','return-book-name','return-author','return-issue-date',
+       'return-due-date','return-date','return-days-late','return-fine'].forEach(k => sessionStorage.removeItem(k));
+
+      showAlert('fine-success', '✅ Book return completed successfully! The book is now available in the library.', 'success');
+      setTimeout(() => window.location.href = getRole() === 'admin' ? 'admin-dashboard.html' : 'student-dashboard.html', 2500);
+    } else {
+      showAlert('fine-alert', res.message || 'Failed to complete return. Please try again.');
+    }
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,204 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body { font-family: 'Segoe UI', sans-serif; background: #f0f4f8; color: #333; }
+
+/* ── Navbar ── */
+.navbar {
+  background: #1a3c5e; color: white;
+  padding: 12px 24px; display: flex;
+  justify-content: space-between; align-items: center;
+  position: sticky; top: 0; z-index: 50;
+}
+.navbar h1 { font-size: 1.2rem; letter-spacing: 1px; }
+.navbar .nav-right { display: flex; gap: 18px; align-items: center; }
+.navbar a { color: #f0c040; text-decoration: none; font-size: 0.88rem; }
+.navbar a:hover { text-decoration: underline; }
+.navbar .user-badge { font-size: 0.85rem; opacity: 0.85; }
+
+/* ── Sidebar + Layout ── */
+.page-layout { display: flex; min-height: calc(100vh - 50px); }
+
+.sidebar {
+  width: 220px; background: #12293f; color: white;
+  padding: 20px 0; flex-shrink: 0;
+}
+.sidebar .menu-section { padding: 8px 18px 4px; font-size: 0.7rem;
+  text-transform: uppercase; color: #7a9bb5; letter-spacing: 1px; margin-top: 10px; }
+.sidebar a {
+  display: block; padding: 9px 20px; color: #c8daea;
+  text-decoration: none; font-size: 0.88rem; transition: background 0.15s;
+}
+.sidebar a:hover, .sidebar a.active { background: #1a3c5e; color: #f0c040; }
+.sidebar a .icon {
+  display: inline-block;
+  min-width: 44px;
+  margin-right: 8px;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.78;
+}
+
+.main-content { flex: 1; padding: 28px; overflow-y: auto; }
+
+/* ── Page Header ── */
+.page-header { margin-bottom: 22px; }
+.page-header h2 { font-size: 1.4rem; color: #1a3c5e; }
+.page-header p  { color: #777; font-size: 0.88rem; margin-top: 4px; }
+
+/* ── Stats ── */
+.stats {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 14px; margin-bottom: 26px;
+}
+.stat-card {
+  background: white; border-radius: 10px; padding: 18px;
+  text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+  border-top: 4px solid #2e86c1;
+}
+.stat-card .icon { font-size: 1.8rem; margin-bottom: 6px; }
+.stat-card h3 { font-size: 1.6rem; color: #1a3c5e; }
+.stat-card p  { font-size: 0.78rem; color: #888; margin-top: 3px; }
+
+/* ── Card / Panel ── */
+.card {
+  background: white; border-radius: 10px; padding: 22px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.07); margin-bottom: 20px;
+}
+.card h3 {
+  font-size: 1rem; color: #1a3c5e; margin-bottom: 16px;
+  border-bottom: 2px solid #f0f4f8; padding-bottom: 8px;
+}
+
+/* ── Form ── */
+.form-group { margin-bottom: 15px; }
+.form-group label { display: block; font-size: 0.84rem; margin-bottom: 5px; color: #444; font-weight: 500; }
+.form-group input,
+.form-group select,
+.form-group textarea {
+  width: 100%; padding: 9px 12px; border: 1px solid #ccc;
+  border-radius: 7px; font-size: 0.92rem; outline: none;
+  transition: border 0.2s; background: white;
+}
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus { border-color: #2e86c1; }
+.form-group input[readonly],
+.form-group input:disabled { background: #f5f7fa; color: #666; cursor: not-allowed; }
+.form-group textarea { resize: vertical; min-height: 70px; }
+
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+/* Radio / Checkbox group */
+.radio-group, .check-group {
+  display: flex; gap: 20px; align-items: center; flex-wrap: wrap; margin-top: 4px;
+}
+.radio-group label, .check-group label {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 0.9rem; cursor: pointer; font-weight: normal; color: #333;
+}
+.radio-group input[type=radio],
+.check-group input[type=checkbox] { width: auto; cursor: pointer; accent-color: #1a3c5e; }
+
+/* ── Buttons ── */
+.btn-primary {
+  padding: 10px 24px; background: #1a3c5e; color: white;
+  border: none; border-radius: 7px; font-size: 0.95rem;
+  cursor: pointer; transition: background 0.2s;
+}
+.btn-primary:hover { background: #2e86c1; }
+.btn-secondary {
+  padding: 10px 20px; background: #6c757d; color: white;
+  border: none; border-radius: 7px; font-size: 0.95rem; cursor: pointer;
+}
+.btn-secondary:hover { background: #5a6268; }
+.btn-success { padding: 10px 20px; background: #27ae60; color: white; border: none; border-radius: 7px; font-size: 0.95rem; cursor: pointer; }
+.btn-danger  { padding: 10px 20px; background: #e74c3c; color: white; border: none; border-radius: 7px; font-size: 0.95rem; cursor: pointer; }
+.btn-sm { padding: 5px 12px; border: none; border-radius: 6px; cursor: pointer; font-size: 0.8rem; }
+.btn-sm.btn-info    { background: #2e86c1; color: white; }
+.btn-sm.btn-danger  { background: #e74c3c; color: white; }
+.btn-sm.btn-success { background: #27ae60; color: white; }
+.btn-cancel { padding: 9px 18px; border: 1px solid #ccc; background: white; border-radius: 7px; cursor: pointer; font-size: 0.92rem; }
+
+.form-actions { display: flex; gap: 12px; margin-top: 20px; }
+
+/* ── Alerts / Messages ── */
+.alert {
+  padding: 10px 14px; border-radius: 7px; font-size: 0.88rem;
+  margin-bottom: 14px; display: none;
+}
+.alert.error   { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+.alert.success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+.alert.info    { background: #d1ecf1; color: #0c5460; border: 1px solid #bee5eb; }
+.alert.show    { display: block; }
+
+/* ── Table ── */
+table { width: 100%; border-collapse: collapse; font-size: 0.87rem; }
+th { background: #f0f4f8; padding: 9px 10px; text-align: left; color: #555; font-weight: 600; }
+td { padding: 8px 10px; border-bottom: 1px solid #f0f4f8; vertical-align: middle; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: #fafcff; }
+
+/* ── Badge ── */
+.badge { padding: 3px 9px; border-radius: 12px; font-size: 0.74rem; font-weight: 600; }
+.badge.available { background: #d4edda; color: #155724; }
+.badge.issued    { background: #fff3cd; color: #856404; }
+.badge.overdue   { background: #f8d7da; color: #721c24; }
+.badge.returned  { background: #d1ecf1; color: #0c5460; }
+.badge.active    { background: #d4edda; color: #155724; }
+.badge.expired   { background: #f8d7da; color: #721c24; }
+.badge.cancelled { background: #e2e3e5; color: #383d41; }
+
+/* ── Search bar ── */
+.search-bar { display: flex; gap: 10px; margin-bottom: 16px; }
+.search-bar input, .search-bar select {
+  flex: 1; padding: 8px 12px; border: 1px solid #ccc;
+  border-radius: 7px; font-size: 0.9rem; outline: none;
+}
+.search-bar input:focus, .search-bar select:focus { border-color: #2e86c1; }
+
+/* ── Login Page ── */
+.login-wrapper {
+  min-height: 100vh; display: flex; align-items: center;
+  justify-content: center; background: linear-gradient(135deg, #1a3c5e, #2e86c1);
+}
+.login-box {
+  background: white; border-radius: 12px; padding: 38px 34px;
+  width: 100%; max-width: 420px; box-shadow: 0 8px 30px rgba(0,0,0,0.2);
+}
+.login-box .logo { text-align: center; margin-bottom: 22px; }
+.login-box .logo span { font-size: 2.4rem; }
+.login-box .logo h2 { font-size: 1.35rem; color: #1a3c5e; margin-top: 6px; }
+.tab-group { display: flex; border-radius: 8px; overflow: hidden; margin-bottom: 22px; border: 1px solid #ddd; }
+.tab-group button { flex: 1; padding: 10px; border: none; background: #f5f5f5; cursor: pointer; font-size: 0.93rem; transition: background 0.2s; }
+.tab-group button.active { background: #1a3c5e; color: white; font-weight: 600; }
+
+/* ── Fine Pay ── */
+.fine-box {
+  background: #fff8e1; border: 2px solid #f0c040; border-radius: 10px;
+  padding: 18px; margin-bottom: 18px;
+}
+.fine-box .fine-amount { font-size: 1.6rem; font-weight: 700; color: #e67e22; }
+.fine-box p { font-size: 0.85rem; color: #666; margin-top: 4px; }
+
+/* ── Modal ── */
+.modal-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,0.45); z-index: 200;
+  align-items: center; justify-content: center;
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: white; border-radius: 12px; padding: 26px;
+  width: 100%; max-width: 440px; box-shadow: 0 8px 30px rgba(0,0,0,0.2);
+}
+.modal h3 { margin-bottom: 16px; color: #1a3c5e; }
+.modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; }
+
+/* ── Responsive ── */
+@media (max-width: 768px) {
+  .page-layout { flex-direction: column; }
+  .sidebar { width: 100%; }
+  .form-row { grid-template-columns: 1fr; }
+  .main-content { padding: 16px; }
+}

@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>User Management – Library</title>
+  <link rel="stylesheet" href="../style.css"/>
+</head>
+<body>
+<nav class="navbar">
+  <h1 id="navbar-title">Library Management System</h1>
+  <div class="nav-right"><span class="user-badge" id="nav-user"></span><a href="#" onclick="logout()">Logout</a></div>
+</nav>
+<div class="page-layout">
+  <div class="sidebar" id="sidebar"></div>
+  <div class="main-content">
+    <div class="page-header"><h2>👤 User Management</h2><p>Create new users or manage existing ones.</p></div>
+
+    <div class="card" style="max-width:650px">
+      <h3>User Options</h3>
+      <div class="form-group">
+        <label>Select Mode</label>
+        <div class="radio-group">
+          <label><input type="radio" name="user-mode" value="new"      checked onchange="switchMode()"/> New User</label>
+          <label><input type="radio" name="user-mode" value="existing"        onchange="switchMode()"/> Existing User</label>
+        </div>
+      </div>
+    </div>
+
+    <!-- New User Form -->
+    <div class="card" id="new-user-card" style="max-width:650px">
+      <h3>Create New User</h3>
+      <div id="new-alert"   class="alert error"></div>
+      <div id="new-success" class="alert success"></div>
+
+      <div class="form-group">
+        <label>Role <span style="color:red">*</span></label>
+        <div class="radio-group">
+          <label><input type="radio" name="new-role" value="student" checked/> Student / Member</label>
+          <label><input type="radio" name="new-role" value="admin"/> Admin</label>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Name <span style="color:red">*</span></label>
+          <input type="text" id="new-name" placeholder="Full name"/>
+        </div>
+        <div class="form-group">
+          <label>User ID <span style="color:red">*</span></label>
+          <input type="text" id="new-userid" placeholder="e.g. S010 or admin2"/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Email <span style="color:red">*</span></label>
+        <input type="email" id="new-email" placeholder="user@email.com"/>
+      </div>
+      <div class="form-group">
+        <label>Password <span style="color:red">*</span></label>
+        <input type="password" id="new-pass" placeholder="Set password"/>
+      </div>
+      <div class="form-actions">
+        <button class="btn-primary" onclick="createUser()">Create User</button>
+        <button class="btn-secondary" onclick="resetNewForm()">Reset</button>
+      </div>
+    </div>
+
+    <!-- Existing User Panel -->
+    <div class="card" id="existing-user-card" style="max-width:650px;display:none">
+      <h3>Manage Existing Users</h3>
+      <div id="exist-alert" class="alert error"></div>
+      <div id="exist-success" class="alert success"></div>
+      <div class="search-bar">
+        <input type="text" id="exist-search" placeholder="Search by name or user ID..."/>
+        <button class="btn-primary" onclick="searchUsers()">Search</button>
+      </div>
+      <table id="users-table-wrap" style="display:none">
+        <thead><tr><th>User ID</th><th>Name</th><th>Email</th><th>Role</th><th>Action</th></tr></thead>
+        <tbody id="users-tbody"></tbody>
+      </table>
+    </div>
+
+    <!-- Edit User Modal -->
+    <div class="modal-overlay" id="edit-modal">
+      <div class="modal">
+        <h3>Edit User</h3>
+        <div id="edit-alert" class="alert error"></div>
+        <input type="hidden" id="edit-mongo-id"/>
+        <div class="form-group">
+          <label>Name <span style="color:red">*</span></label>
+          <input type="text" id="edit-name" placeholder="Full name"/>
+        </div>
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="edit-email"/>
+        </div>
+        <div class="form-group">
+          <label>New Password <small style="color:#888">(leave blank to keep current)</small></label>
+          <input type="password" id="edit-pass" placeholder="New password"/>
+        </div>
+        <div class="modal-actions">
+          <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+          <button class="btn-primary" onclick="saveEdit()">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="../nav.js"></script>
+<script>
+  guardPage('admin');
+  renderNav('user-management', 'User Management');
+
+  function switchMode() {
+    const mode = document.querySelector('input[name="user-mode"]:checked').value;
+    document.getElementById('new-user-card').style.display      = mode === 'new'      ? 'block' : 'none';
+    document.getElementById('existing-user-card').style.display = mode === 'existing' ? 'block' : 'none';
+  }
+
+  async function createUser() {
+    hideAlert('new-alert');
+    const role   = document.querySelector('input[name="new-role"]:checked').value;
+    const name   = document.getElementById('new-name').value.trim();
+    const userId = document.getElementById('new-userid').value.trim();
+    const email  = document.getElementById('new-email').value.trim();
+    const pass   = document.getElementById('new-pass').value.trim();
+
+    if (!name)   { showAlert('new-alert', 'Name is mandatory. Please enter the user\'s full name.'); return; }
+    if (!userId) { showAlert('new-alert', 'User ID is required.'); return; }
+    if (!email)  { showAlert('new-alert', 'Email is required.'); return; }
+    if (!pass)   { showAlert('new-alert', 'Password is required.'); return; }
+
+    const endpoint = role === 'admin' ? '/auth/register' : '/students';
+    const res = await apiFetch(endpoint, { method: 'POST', body: { userId, name, email, password: pass, role } });
+
+    if (res.user || res.student || res.message?.includes('created')) {
+      showAlert('new-success', `✅ User "${name}" (${userId}) created successfully!`, 'success');
+      resetNewForm();
+    } else {
+      showAlert('new-alert', res.message || 'Failed to create user.');
+    }
+  }
+
+  async function searchUsers() {
+    hideAlert('exist-alert');
+    const q = document.getElementById('exist-search').value.trim();
+    const users = await apiFetch(`/auth/users${q ? '?search=' + encodeURIComponent(q) : ''}`);
+    const wrap = document.getElementById('users-table-wrap');
+    if (!Array.isArray(users) || !users.length) { showAlert('exist-alert', 'No users found.'); wrap.style.display = 'none'; return; }
+    wrap.style.display = 'table';
+    document.getElementById('users-tbody').innerHTML = users.map(s => `
+      <tr>
+        <td>${s.userId}</td><td>${s.name}</td><td>${s.email}</td>
+        <td><span class="badge active">${s.role}</span></td>
+        <td>
+          <button class="btn-sm btn-info"   onclick="openEdit('${s._id}','${s.name}','${s.email}')">Edit</button>
+          <button class="btn-sm btn-danger" onclick="deleteUser('${s._id}','${s.name}')">Delete</button>
+        </td>
+      </tr>`).join('');
+  }
+
+  function openEdit(id, name, email) {
+    document.getElementById('edit-mongo-id').value = id;
+    document.getElementById('edit-name').value     = name;
+    document.getElementById('edit-email').value    = email;
+    document.getElementById('edit-pass').value     = '';
+    hideAlert('edit-alert');
+    document.getElementById('edit-modal').classList.add('open');
+  }
+
+  async function saveEdit() {
+    hideAlert('edit-alert');
+    const id   = document.getElementById('edit-mongo-id').value;
+    const name = document.getElementById('edit-name').value.trim();
+    if (!name) { showAlert('edit-alert', 'Name is mandatory.'); return; }
+    const body = { name, email: document.getElementById('edit-email').value.trim() };
+    const pass = document.getElementById('edit-pass').value.trim();
+    if (pass) body.password = pass;
+
+    const res = await apiFetch(`/auth/users/${id}`, { method: 'PUT', body });
+    if (res._id || res.userId) {
+      closeModal();
+      showAlert('exist-success', '✅ User updated successfully.', 'success');
+      searchUsers();
+    } else { showAlert('edit-alert', res.message || 'Update failed.'); }
+  }
+
+  async function deleteUser(id, name) {
+    if (!confirm(`Delete user "${name}"? This cannot be undone.`)) return;
+    const res = await apiFetch(`/auth/users/${id}`, { method: 'DELETE' });
+    if (res.message === 'User deleted') {
+      showAlert('exist-success', `✅ User "${name}" deleted.`, 'success');
+      searchUsers();
+    } else { showAlert('exist-alert', res.message || 'Delete failed.'); }
+  }
+
+  function closeModal() { document.getElementById('edit-modal').classList.remove('open'); }
+
+  function resetNewForm() {
+    ['new-name','new-userid','new-email','new-pass'].forEach(id => document.getElementById(id).value = '');
+    document.querySelector('input[name="new-role"][value="student"]').checked = true;
+    hideAlert('new-alert');
+  }
+</script>
+</body>
+</html>

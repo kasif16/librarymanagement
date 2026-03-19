@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Admin Dashboard – Library</title>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+<nav class="navbar">
+  <h1 id="navbar-title">Library Management System</h1>
+  <div class="nav-right"><span class="user-badge" id="nav-user"></span><a href="#" onclick="logout()">Logout</a></div>
+</nav>
+<div class="page-layout">
+  <div class="sidebar" id="sidebar"></div>
+  <div class="main-content">
+    <div class="page-header"><h2>Admin Dashboard</h2><p>Welcome back! Here's your library overview.</p></div>
+    <div class="stats">
+      <div class="stat-card"><div class="icon">📖</div><h3 id="s-books">—</h3><p>Total Books</p></div>
+      <div class="stat-card"><div class="icon">👥</div><h3 id="s-students">—</h3><p>Members</p></div>
+      <div class="stat-card"><div class="icon">📤</div><h3 id="s-issued">—</h3><p>Books Issued</p></div>
+      <div class="stat-card"><div class="icon">⚠️</div><h3 id="s-overdue">—</h3><p>Overdue</p></div>
+    </div>
+    <div class="card">
+      <h3>📋 Recent Issued Books</h3>
+      <table>
+        <thead><tr><th>Book</th><th>Member</th><th>Issue Date</th><th>Due Date</th><th>Status</th></tr></thead>
+        <tbody id="recent-table"><tr><td colspan="5" style="text-align:center;color:#aaa">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+<script src="nav.js"></script>
+<script>
+  guardPage('admin');
+  renderNav('dashboard', 'Admin Dashboard');
+
+  apiFetch('/issued/stats').then(s => {
+    document.getElementById('s-books').textContent    = s.totalBooks    ?? '—';
+    document.getElementById('s-students').textContent = s.totalStudents ?? '—';
+    document.getElementById('s-issued').textContent   = s.issuedCount   ?? '—';
+    document.getElementById('s-overdue').textContent  = s.overdueCount  ?? '—';
+  });
+
+  apiFetch('/issued').then(records => {
+    const tbody = document.getElementById('recent-table');
+    if (!records.length) { tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#aaa">No records found.</td></tr>'; return; }
+    tbody.innerHTML = records.slice(0, 10).map(r => `
+      <tr>
+        <td>${r.book?.title || '—'}</td>
+        <td>${r.student?.name || '—'}</td>
+        <td>${r.issuedOn ? r.issuedOn.split('T')[0] : '—'}</td>
+        <td>${r.dueDate  ? r.dueDate.split('T')[0]  : '—'}</td>
+        <td><span class="badge ${r.status}">${r.status}</span></td>
+      </tr>`).join('');
+  });
+</script>
+</body>
+</html>

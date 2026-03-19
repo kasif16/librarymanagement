@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Book Available – Library</title>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+<nav class="navbar">
+  <h1 id="navbar-title">Library Management System</h1>
+  <div class="nav-right"><span class="user-badge" id="nav-user"></span><a href="#" onclick="logout()">Logout</a></div>
+</nav>
+<div class="page-layout">
+  <div class="sidebar" id="sidebar"></div>
+  <div class="main-content">
+    <div class="page-header"><h2>🔍 Book Available</h2><p>Search for available books in the library.</p></div>
+
+    <div class="card">
+      <h3>Search Criteria</h3>
+      <div id="search-alert" class="alert error"></div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Book Title</label>
+          <select id="search-title">
+            <option value="">-- All Titles --</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Author Name</label>
+          <input type="text" id="search-author" placeholder="Enter author name"/>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Category</label>
+          <select id="search-category">
+            <option value="">-- All Categories --</option>
+            <option>Fiction</option><option>Science</option><option>Tech</option>
+            <option>History</option><option>Biography</option><option>Other</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Type</label>
+          <div class="radio-group">
+            <label><input type="radio" name="search-type" value="book" checked/> Book</label>
+            <label><input type="radio" name="search-type" value="movie"/> Movie</label>
+            <label><input type="radio" name="search-type" value=""/> Both</label>
+          </div>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn-primary" onclick="searchBooks()">Search</button>
+        <button class="btn-secondary" onclick="clearSearch()">Clear</button>
+      </div>
+    </div>
+
+    <div class="card" id="results-card" style="display:none">
+      <h3>Search Results</h3>
+      <div id="select-alert" class="alert error"></div>
+      <div id="select-success" class="alert success"></div>
+      <table>
+        <thead>
+          <tr><th>Select</th><th>Book ID</th><th>Title</th><th>Author</th><th>Category</th><th>Type</th><th>Status</th></tr>
+        </thead>
+        <tbody id="results-table"></tbody>
+      </table>
+      <div class="form-actions" style="margin-top:16px">
+        <button class="btn-primary" onclick="proceedToIssue()">Issue Selected Book</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="nav.js"></script>
+<script>
+  guardPage();
+  renderNav('book-available', 'Book Available');
+
+  let allBooks = [];
+
+  async function loadAvailableBooks() {
+    const books = await apiFetch('/books?status=available');
+    allBooks = Array.isArray(books) ? books : [];
+    const sel = document.getElementById('search-title');
+    sel.innerHTML = '<option value="">-- All Titles --</option>' +
+      allBooks.map(b => `<option value="${b._id}">${b.title} (${b.bookId})</option>`).join('');
+  }
+
+  function searchBooks() {
+    hideAlert('search-alert');
+    const titleId  = document.getElementById('search-title').value;
+    const author   = document.getElementById('search-author').value.trim();
+    const category = document.getElementById('search-category').value;
+    const type     = document.querySelector('input[name="search-type"]:checked').value;
+
+    if (!titleId && !author && !category) {
+      showAlert('search-alert', 'Enter at least one book title, author name or category before searching.');
+      return;
+    }
+
+    let filtered = allBooks;
+    if (titleId)  filtered = filtered.filter(b => b._id === titleId);
+    if (author)   filtered = filtered.filter(b => b.author.toLowerCase().includes(author.toLowerCase()));
+    if (category) filtered = filtered.filter(b => b.category === category);
+    if (type)     filtered = filtered.filter(b => (b.type || 'book') === type);
+
+    renderResults(filtered);
+    document.getElementById('results-card').style.display = 'block';
+  }
+
+  function renderResults(books) {
+    const tbody = document.getElementById('results-table');
+    if (!books.length) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#aaa;padding:20px">No available books found matching your criteria.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = books.map(b => `
+      <tr>
+        <td><input type="radio" name="book-select" value="${b._id}" data-title="${b.title}" data-author="${b.author}"/></td>
+        <td>${b.bookId}</td>
+        <td>${b.title}</td>
+        <td>${b.author}</td>
+        <td>${b.category}</td>
+        <td>${b.type || 'Book'}</td>
+        <td><span class="badge available">Available</span></td>
+      </tr>`).join('');
+  }
+
+  function proceedToIssue() {
+    hideAlert('select-alert');
+    const selected = document.querySelector('input[name="book-select"]:checked');
+    if (!selected) {
+      showAlert('select-alert', 'Please select a book from the list using the radio button before proceeding.');
+      return;
+    }
+    sessionStorage.setItem('selected-book-id',     selected.value);
+    sessionStorage.setItem('selected-book-title',  selected.dataset.title);
+    sessionStorage.setItem('selected-book-author', selected.dataset.author);
+    window.location.href = 'book-issue.html';
+  }
+
+  function clearSearch() {
+    document.getElementById('search-title').value = '';
+    document.getElementById('search-author').value = '';
+    document.getElementById('search-category').value = '';
+    document.querySelector('input[name="search-type"][value="book"]').checked = true;
+    document.getElementById('results-card').style.display = 'none';
+    hideAlert('search-alert');
+  }
+
+  loadAvailableBooks();
+</script>
+</body>
+</html>

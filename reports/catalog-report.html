@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Catalog Report - Library</title>
+  <link rel="stylesheet" href="../style.css"/>
+</head>
+<body>
+<nav class="navbar">
+  <h1 id="navbar-title">Library Management System</h1>
+  <div class="nav-right"><span class="user-badge" id="nav-user"></span><a href="#" onclick="logout()">Logout</a></div>
+</nav>
+<div class="page-layout">
+  <div class="sidebar" id="sidebar"></div>
+  <div class="main-content">
+    <div class="page-header"><h2>Catalog Report</h2><p>View the current library inventory.</p></div>
+
+    <div class="stats">
+      <div class="stat-card"><div class="icon">All</div><h3 id="total-items">-</h3><p>Total Items</p></div>
+      <div class="stat-card"><div class="icon">Open</div><h3 id="available-items">-</h3><p>Available</p></div>
+      <div class="stat-card"><div class="icon">Out</div><h3 id="issued-items">-</h3><p>Issued</p></div>
+      <div class="stat-card"><div class="icon">Media</div><h3 id="movie-items">-</h3><p>Movies</p></div>
+    </div>
+
+    <div class="card">
+      <h3>Catalog Listing</h3>
+      <div id="catalog-alert" class="alert error"></div>
+      <div class="search-bar">
+        <input type="text" id="catalog-search" placeholder="Search by title, author, category, publisher or ID"/>
+        <select id="catalog-status">
+          <option value="">All Status</option>
+          <option value="available">Available</option>
+          <option value="issued">Issued</option>
+        </select>
+        <button class="btn-primary" onclick="loadCatalog()">Search</button>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Item ID</th><th>Title</th><th>Author / Director</th><th>Category</th><th>Type</th><th>Status</th><th>Copies</th></tr>
+        </thead>
+        <tbody id="catalog-table"><tr><td colspan="7" style="text-align:center;color:#888">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+<script src="../nav.js"></script>
+<script>
+  guardPage();
+  renderNav('catalog-report', 'Catalog Report');
+
+  async function loadCatalog() {
+    hideAlert('catalog-alert');
+    const search = document.getElementById('catalog-search').value.trim();
+    const status = document.getElementById('catalog-status').value;
+    const query = new URLSearchParams();
+    if (search) query.set('search', search);
+    if (status) query.set('status', status);
+
+    const books = await apiFetch('/books' + (query.toString() ? `?${query}` : ''));
+    if (!Array.isArray(books)) {
+      showAlert('catalog-alert', books.message || 'Unable to load catalog report.');
+      return;
+    }
+
+    document.getElementById('total-items').textContent = books.length;
+    document.getElementById('available-items').textContent = books.filter(book => book.status === 'available').length;
+    document.getElementById('issued-items').textContent = books.filter(book => book.status === 'issued').length;
+    document.getElementById('movie-items').textContent = books.filter(book => book.type === 'movie').length;
+
+    const tbody = document.getElementById('catalog-table');
+    if (!books.length) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#888">No catalog records found.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = books.map(book => `
+      <tr>
+        <td>${book.bookId}</td>
+        <td>${book.title}</td>
+        <td>${book.author}</td>
+        <td>${book.category}</td>
+        <td>${book.type || 'book'}</td>
+        <td><span class="badge ${book.status}">${book.status}</span></td>
+        <td>${book.copies ?? 1}</td>
+      </tr>`).join('');
+  }
+
+  loadCatalog();
+</script>
+</body>
+</html>

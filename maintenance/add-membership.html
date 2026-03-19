@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Add Membership – Library</title>
+  <link rel="stylesheet" href="../style.css"/>
+</head>
+<body>
+<nav class="navbar">
+  <h1 id="navbar-title">Library Management System</h1>
+  <div class="nav-right"><span class="user-badge" id="nav-user"></span><a href="#" onclick="logout()">Logout</a></div>
+</nav>
+<div class="page-layout">
+  <div class="sidebar" id="sidebar"></div>
+  <div class="main-content">
+    <div class="page-header"><h2>🪪 Add Membership</h2><p>Register a new library membership.</p></div>
+
+    <div class="card" style="max-width:600px">
+      <h3>New Membership Form</h3>
+      <div id="mem-alert"   class="alert error"></div>
+      <div id="mem-success" class="alert success"></div>
+
+      <div class="form-group">
+        <label>Member Name <span style="color:red">*</span></label>
+        <input type="text" id="mem-name" placeholder="Full name"/>
+      </div>
+      <div class="form-group">
+        <label>Member ID <span style="color:red">*</span></label>
+        <input type="text" id="mem-id" placeholder="e.g. S010"/>
+      </div>
+      <div class="form-group">
+        <label>Email <span style="color:red">*</span></label>
+        <input type="email" id="mem-email" placeholder="member@email.com"/>
+      </div>
+      <div class="form-group">
+        <label>Phone <span style="color:red">*</span></label>
+        <input type="tel" id="mem-phone" placeholder="10-digit phone number"/>
+      </div>
+      <div class="form-group">
+        <label>Address <span style="color:red">*</span></label>
+        <textarea id="mem-address" placeholder="Full address"></textarea>
+      </div>
+      <div class="form-group">
+        <label>Password <span style="color:red">*</span></label>
+        <input type="password" id="mem-pass" placeholder="Set login password"/>
+      </div>
+      <div class="form-group">
+        <label>Membership Duration <span style="color:red">*</span></label>
+        <div class="radio-group">
+          <label><input type="radio" name="duration" value="6"  checked/> 6 Months</label>
+          <label><input type="radio" name="duration" value="12"/> 1 Year</label>
+          <label><input type="radio" name="duration" value="24"/> 2 Years</label>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Start Date</label>
+          <input type="date" id="start-date" readonly/>
+        </div>
+        <div class="form-group">
+          <label>End Date</label>
+          <input type="date" id="end-date" readonly/>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn-primary" onclick="addMembership()">Add Membership</button>
+        <button class="btn-secondary" onclick="resetForm()">Reset</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="../nav.js"></script>
+<script>
+  guardPage('admin');
+  renderNav('add-membership', 'Add Membership');
+
+  function calcDates() {
+    const months = parseInt(document.querySelector('input[name="duration"]:checked').value);
+    const start  = new Date();
+    const end    = new Date(start);
+    end.setMonth(end.getMonth() + months);
+    document.getElementById('start-date').value = start.toISOString().split('T')[0];
+    document.getElementById('end-date').value   = end.toISOString().split('T')[0];
+  }
+
+  document.querySelectorAll('input[name="duration"]').forEach(r => r.addEventListener('change', calcDates));
+  window.addEventListener('load', calcDates);
+
+  async function addMembership() {
+    hideAlert('mem-alert');
+    const name    = document.getElementById('mem-name').value.trim();
+    const userId  = document.getElementById('mem-id').value.trim();
+    const email   = document.getElementById('mem-email').value.trim();
+    const phone   = document.getElementById('mem-phone').value.trim();
+    const address = document.getElementById('mem-address').value.trim();
+    const pass    = document.getElementById('mem-pass').value.trim();
+    const membershipDurationMonths = document.querySelector('input[name="duration"]:checked').value;
+
+    if (!name || !userId || !email || !phone || !address || !pass) {
+      showAlert('mem-alert', 'All fields are mandatory. Please fill in every field before submitting.');
+      return;
+    }
+    if (!/^\d{10}$/.test(phone)) {
+      showAlert('mem-alert', 'Please enter a valid 10-digit phone number.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      showAlert('mem-alert', 'Please enter a valid email address.');
+      return;
+    }
+
+    const res = await apiFetch('/students', {
+      method: 'POST',
+      body: { userId, name, email, password: pass, phone, address, role: 'student', membershipDurationMonths }
+    });
+
+    if (res.student || res.message === 'Student created') {
+      showAlert('mem-success', `✅ Membership for "${name}" (${userId}) created successfully!`, 'success');
+      resetForm();
+    } else {
+      showAlert('mem-alert', res.message || 'Failed to create membership.');
+    }
+  }
+
+  function resetForm() {
+    ['mem-name','mem-id','mem-email','mem-phone','mem-address','mem-pass'].forEach(id => document.getElementById(id).value = '');
+    document.querySelector('input[name="duration"][value="6"]').checked = true;
+    calcDates();
+    hideAlert('mem-alert');
+  }
+</script>
+</body>
+</html>

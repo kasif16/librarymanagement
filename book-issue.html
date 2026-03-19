@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Book Issue – Library</title>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+<nav class="navbar">
+  <h1 id="navbar-title">Library Management System</h1>
+  <div class="nav-right"><span class="user-badge" id="nav-user"></span><a href="#" onclick="logout()">Logout</a></div>
+</nav>
+<div class="page-layout">
+  <div class="sidebar" id="sidebar"></div>
+  <div class="main-content">
+    <div class="page-header"><h2>📤 Book Issue</h2><p>Issue a book to a library member.</p></div>
+
+    <div class="card" style="max-width:600px">
+      <h3>Issue Form</h3>
+      <div id="issue-alert"   class="alert error"></div>
+      <div id="issue-success" class="alert success"></div>
+
+      <div class="form-group">
+        <label>Book Name <span style="color:red">*</span></label>
+        <select id="book-select" onchange="onBookSelect()">
+          <option value="">-- Loading available books... --</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Author Name</label>
+        <input type="text" id="author-name" readonly placeholder="Auto-populated"/>
+      </div>
+      <div class="form-group" id="member-id-group">
+        <label>Member ID <span style="color:red">*</span></label>
+        <input type="text" id="member-id" placeholder="Enter member/student ID" oninput="lookupMember()"/>
+      </div>
+      <div class="form-group">
+        <label>Member Name</label>
+        <input type="text" id="member-name" readonly placeholder="Auto-populated"/>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Issue Date <span style="color:red">*</span></label>
+          <input type="date" id="issue-date" onchange="updateReturnDate()"/>
+        </div>
+        <div class="form-group">
+          <label>Return Date <span style="color:red">*</span> <small style="color:#888">(max 15 days)</small></label>
+          <input type="date" id="return-date" onchange="validateReturnDate()"/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Remarks <small style="color:#888">(optional)</small></label>
+        <textarea id="remarks" placeholder="Any remarks..."></textarea>
+      </div>
+      <div class="form-actions">
+        <button class="btn-primary" onclick="submitIssue()">Confirm Issue</button>
+        <button class="btn-secondary" onclick="resetForm()">Reset</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="nav.js"></script>
+<script>
+  guardPage();
+  renderNav('book-issue', 'Book Issue');
+
+  let selectedBookId    = null;
+  let selectedStudentId = null;
+  let memberTimer       = null;
+  let allAvailableBooks = [];
+
+  // ── Load available books into dropdown + pre-fill form ──
+  window.addEventListener('load', async () => {
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('issue-date').value = today;
+    document.getElementById('issue-date').min   = today;
+    updateReturnDate();
+
+    // Load all available books into dropdown
+    await loadAvailableBooks();
+
+    // Pre-fill from book-available page selection
+    const preselectedId = sessionStorage.getItem('selected-book-id');
+    if (preselectedId) {
+      const sel = document.getElementById('book-select');
+      if ([...sel.options].some(o => o.value === preselectedId)) {
+        sel.value = preselectedId;
+        onBookSelect();
+      }
+      sessionStorage.removeItem('selected-book-title');
+      sessionStorage.removeItem('selected-book-author');
+      sessionStorage.removeItem('selected-book-id');
+    }
+
+    // Pre-fill student if logged in as student
+    if (getRole() === 'student') {
+      const memberInput = document.getElementById('member-id');
+      memberInput.value    = sessionStorage.getItem('user') || '';
+      memberInput.readOnly = true;
+      memberInput.style.background = '#f0f0f0';
+      memberInput.style.cursor     = 'not-allowed';
+      memberInput.removeAttribute('oninput');
+      document.getElementById('member-name').value = getName();
+      selectedStudentId = sessionStorage.getItem('mongoId') || null;
+    }
+  });
+
+  async function loadAvailableBooks() {
+    const books = await apiFetch('/books?status=available');
+    allAvailableBooks = Array.isArray(books) ? books : [];
+    const sel = document.getElementById('book-select');
+    if (!allAvailableBooks.length) {
+      sel.innerHTML = '<option value="">-- No books available --</option>';
+      return;
+    }
+    sel.innerHTML = '<option value="">-- Select a book --</option>' +
+      allAvailableBooks.map(b =>
+        `<option value="${b._id}" data-author="${b.author}">${b.title} (${b.bookId})</option>`
+      ).join('');
+  }
+
+  function onBookSelect() {
+    const sel    = document.getElementById('book-select');
+    const option = sel.options[sel.selectedIndex];
+    if (!sel.value) {
+      selectedBookId = null;
+      document.getElementById('author-name').value = '';
+      return;
+    }
+    selectedBookId = sel.value;
+    document.getElementById('author-name').value = option.dataset.author || '';
+    hideAlert('issue-alert');
+  }
+
+  function updateReturnDate() {
+    const issueVal = document.getElementById('issue-date').value;
+    if (!issueVal) return;
+    const issue   = new Date(issueVal);
+    const maxDate = new Date(issue);
+    maxDate.setDate(maxDate.getDate() + 15);
+    const maxStr = maxDate.toISOString().split('T')[0];
+    document.getElementById('return-date').value = maxStr;
+    document.getElementById('return-date').min   = issueVal;
+    document.getElementById('return-date').max   = maxStr;
+  }
+
+  function validateReturnDate() {
+    const issueVal  = document.getElementById('issue-date').value;
+    const returnVal = document.getElementById('return-date').value;
+    if (!issueVal || !returnVal) return;
+    const issue  = new Date(issueVal);
+    const ret    = new Date(returnVal);
+    const maxRet = new Date(issue); maxRet.setDate(maxRet.getDate() + 15);
+    if (ret > maxRet) {
+      showAlert('issue-alert', 'Return date cannot be more than 15 days from the issue date.');
+      document.getElementById('return-date').value = maxRet.toISOString().split('T')[0];
+    } else { hideAlert('issue-alert'); }
+  }
+
+  function lookupMember() {
+    clearTimeout(memberTimer);
+    selectedStudentId = null;
+    document.getElementById('member-name').value = '';
+    const uid = document.getElementById('member-id').value.trim();
+    if (!uid) return;
+    memberTimer = setTimeout(() => resolveMember(uid), 400);
+  }
+
+  async function resolveMember(uid) {
+    // Student looking up their own ID — use session cache
+    if (getRole() === 'student' && uid === sessionStorage.getItem('user')) {
+      document.getElementById('member-name').value = getName();
+      selectedStudentId = sessionStorage.getItem('mongoId') || null;
+      if (selectedStudentId) { hideAlert('issue-alert'); return true; }
+    }
+
+    try {
+      const students = await apiFetch(`/students?search=${encodeURIComponent(uid)}`);
+      if (!Array.isArray(students) || students.length === 0) {
+        showAlert('issue-alert', 'Member ID not found. Please enter a valid member ID.');
+        return false;
+      }
+      const match = students.find(s => s.userId === uid);
+      if (!match) {
+        showAlert('issue-alert', 'Member ID not found. Please enter a valid member ID.');
+        return false;
+      }
+      document.getElementById('member-name').value = match.name;
+      selectedStudentId = match._id;
+      sessionStorage.setItem('mongoId', match._id);
+      hideAlert('issue-alert');
+      return true;
+    } catch {
+      showAlert('issue-alert', 'Could not reach server. Please check your connection.');
+      return false;
+    }
+  }
+
+  async function submitIssue() {
+    hideAlert('issue-alert');
+    const memberId  = document.getElementById('member-id').value.trim();
+    const issueDate = document.getElementById('issue-date').value;
+    const retDate   = document.getElementById('return-date').value;
+    const remarks   = document.getElementById('remarks').value.trim();
+
+    if (!selectedBookId) { showAlert('issue-alert', 'Please select a book from the dropdown.'); return; }
+    if (!memberId)        { showAlert('issue-alert', 'Member ID is required. Please enter a valid member ID.'); return; }
+    if (!issueDate) { showAlert('issue-alert', 'Issue Date is required.'); return; }
+    if (!retDate)   { showAlert('issue-alert', 'Return Date is required.'); return; }
+
+    const today = new Date().toISOString().split('T')[0];
+    if (issueDate < today) { showAlert('issue-alert', 'Issue Date cannot be earlier than today.'); return; }
+
+    const issue  = new Date(issueDate);
+    const ret    = new Date(retDate);
+    const maxRet = new Date(issue); maxRet.setDate(maxRet.getDate() + 15);
+    if (ret > maxRet) { showAlert('issue-alert', 'Return date cannot exceed 15 days from issue date.'); return; }
+
+    // Always re-resolve member at submit time to guarantee selectedStudentId is set
+    clearTimeout(memberTimer);
+    const memberOk = await resolveMember(memberId);
+    if (!memberOk) return;
+
+    const res = await apiFetch('/issued', {
+      method: 'POST',
+      body: { bookId: selectedBookId, studentId: selectedStudentId, issuedOn: issueDate, dueDate: retDate, remarks }
+    });
+
+    const bookTitle = document.getElementById('book-select').options[document.getElementById('book-select').selectedIndex]?.text || '';
+    if (res._id) {
+      showAlert('issue-success', `✅ Book "${bookTitle}" successfully issued! Due date: ${retDate}`, 'success');
+      resetForm();
+    } else {
+      showAlert('issue-alert', res.message || 'Failed to issue book. Please try again.');
+    }
+  }
+
+  function resetForm() {
+    clearTimeout(memberTimer);
+    document.getElementById('book-select').value = '';
+    ['author-name','member-id','member-name','remarks'].forEach(id => document.getElementById(id).value = '');
+    selectedBookId = selectedStudentId = null;
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('issue-date').value = today;
+    updateReturnDate();
+    hideAlert('issue-alert');
+    // Reload dropdown to reflect any newly available books
+    loadAvailableBooks();
+    // Re-fill student if logged in as student
+    if (getRole() === 'student') {
+      document.getElementById('member-id').value   = sessionStorage.getItem('user') || '';
+      document.getElementById('member-name').value = getName();
+      selectedStudentId = sessionStorage.getItem('mongoId') || null;
+      // keep readonly state after reset
+      const memberInput = document.getElementById('member-id');
+      memberInput.readOnly = true;
+      memberInput.style.background = '#f0f0f0';
+      memberInput.style.cursor     = 'not-allowed';
+    }
+  }
+</script>
+</body>
+</html>
